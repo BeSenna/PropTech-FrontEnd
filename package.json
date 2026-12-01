@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "echo Acesse: http://localhost:7520/financeiro && npx cross-env NODE_OPTIONS=\"--require ./fix.js\" next dev -p 7520",
+    "dev": "next dev",
     "build": "next build",
     "start": "next start -p 7520",
     "lint": "eslint",

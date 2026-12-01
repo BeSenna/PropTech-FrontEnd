@@ -20,7 +20,7 @@ const Ctx = createContext<AuthState | null>(null);
 function readUser(): SessionUser | null {
   try {
     const raw = localStorage.getItem(USER_KEY);
-    return { id: 1, nome: "Admin", login: "admin", usuarioPerfil: "SINDICO" } as any;
+    return raw && getToken() ? (JSON.parse(raw) as SessionUser) : null;
   } catch {
     return null;
   }
