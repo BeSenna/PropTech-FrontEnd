@@ -1,8 +1,8 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { getToken, setToken, setUnauthorizedHandler } from "@/services/http";
-import { entrar, sessaoAtual } from "@/services/authService";
+import { getRefreshToken, getToken, guardarTokens, setRefreshToken, setToken, setUnauthorizedHandler } from "@/services/http";
+import { entrar, sair, sessaoAtual } from "@/services/authService";
 import { limparCache } from "@/services/moradorService";
 import type { SessionUser } from "@/models/sessao";
 
@@ -32,7 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   const logout = useCallback(() => {
+    const refresh = getRefreshToken();
     setToken(null);
+    setRefreshToken(null);
+    // avisa o servidor para revogar a sessão; se falhar, o refresh token já foi apagado daqui e vence sozinho
+    if (refresh) sair(refresh).catch(() => {});
     limparCache(); // dados de moradores/relações em memória não podem sobreviver ao logout
     try {
       localStorage.removeItem(USER_KEY);
@@ -70,7 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const login = useCallback(async (usuarioLogin: string, senha: string) => {
     const r = await entrar(usuarioLogin, senha);
-    setToken(r.accessToken);
+    guardarTokens(r);
     try {
       localStorage.setItem(USER_KEY, JSON.stringify(r.usuario));
     } catch {

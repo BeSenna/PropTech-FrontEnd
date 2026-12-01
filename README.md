@@ -1,11 +1,47 @@
 # PropTech — Frontend
 
-Interface web do **Gestor de Manutenção de Condomínios** (Projeto Integrador — Senac RJ). Tem duas áreas no mesmo site:
+Este é o **site** do PropTech, o Gestor de Manutenção de Condomínios (Projeto Integrador — Senac RJ). Ele é a parte que a
+pessoa vê e clica no navegador. Tem duas áreas no mesmo endereço:
 
-- **Painel do síndico** — cadastros (blocos, imóveis, moradores, relações, usuários), financeiro e serviços.
-- **Portal do Morador** — o morador vê o próprio imóvel, cobranças, reservas, ocorrências e avisos.
+- **Painel do síndico:** cadastros (blocos, imóveis, moradores, relações, usuários), financeiro e serviços.
+- **Portal do Morador:** o morador vê o próprio imóvel, cobranças, reservas, ocorrências e avisos.
 
-**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4. O visual vem do protótipo do Figma (desktop 1440).
+O site **não guarda dados**: ele pede tudo a um servidor (a API) e mostra o resultado na tela.
+
+**Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4.
+
+## Para começar rápido
+
+Se você só quer ver o site rodando na sua máquina:
+
+1. Tenha **Node.js 20.9+** e **Git** instalados.
+2. Suba o backend (MS Moradores) na porta 7522; sem ele o login não funciona. Veja o README dele.
+3. Baixe e instale o site:
+   ```bash
+   git clone https://github.com/BeSenna/PropTech-FrontEnd.git
+   cd PropTech-FrontEnd
+   npm install
+   cp .env.example .env.local
+   npm run dev
+   ```
+4. Abra <http://localhost:3000/> e entre com `admin` e a senha do síndico definida no backend.
+
+O passo a passo completo, com explicações, está na [seção 3](#3-rodar-na-sua-máquina-passo-a-passo).
+
+## Conceitos que ajudam a ler este README
+
+| Termo | O que significa aqui |
+|---|---|
+| **Frontend** | O site que roda no navegador. Este repositório |
+| **Backend / API** | O servidor que guarda os dados e aplica as regras. O frontend só conversa com ele |
+| **Gateway** | A "portaria": recebe todas as chamadas do site e as encaminha ao serviço certo |
+| **Microsserviço** | Uma API pequena com uma responsabilidade (Moradores, Financeiro, Serviços) |
+| **JWT / token** | Comprovante de login, enviado em toda chamada protegida |
+| **Refresh token** | Comprovante de uso único que permite renovar o token sem digitar a senha de novo |
+| **Perfil** | O papel da conta: `SINDICO` (administra) ou `MORADOR` (só vê o que é dele) |
+| **Mock / simulado** | Dado de mentira guardado no navegador, usado enquanto o serviço real não existe |
+| **Build** | A "montagem" do site para publicação. Algumas variáveis só são lidas nessa hora |
+| **Docker / Jenkins** | Docker empacota o site num container; o Jenkins faz isso e publica sozinho no servidor |
 
 ---
 
@@ -34,32 +70,44 @@ Navegador
    │  http://academico3.rj.senac.br/condominio ............ este frontend  (porta 7520)
    │
    ├─► /condominio/gateway/morador/...    ──► Gateway (7521) ──► MS Moradores (7522)
-   │                                                              /condominio/morador/...
+   │
    └─► /condominio/gateway/financeiro/... ──► Gateway (7521) ──► MS Financeiro (7523)
-                                                                  /condominio/financeiro/...
 ```
 
-- O site é publicado num **subcaminho** (`/condominio`), por isso existe a variável `NEXT_PUBLIC_BASE_PATH`.
-- O proxy do servidor **retira** `/condominio` antes de repassar ao contêiner; o `next.config.ts` trata isso com rewrites que devolvem o prefixo (a porta usada vem de `PORT`, 7520 por padrão). Funciona com ou sem retirada do prefixo.
-- O navegador chama caminhos **relativos** (`/condominio/gateway/morador` e `/condominio/gateway/financeiro`), no mesmo endereço do site: por isso não há problema de CORS.
-- O login é feito no **MS Moradores**; o mesmo token (JWT) é enviado ao **MS Financeiro**, que o valida com o mesmo `JWT_SECRET`.
-- O **gateway** precisa repassar o header `Authorization`, os métodos `PATCH`/`DELETE` e os corpos de erro (400/401/403) **sem alterar**. Se ele não fizer isso, o front falha em produção mesmo estando tudo certo no código.
+Pontos importantes:
+
+- **O site fica num subcaminho** (`/condominio`), por isso existe a variável `NEXT_PUBLIC_BASE_PATH`.
+- **O proxy do servidor retira `/condominio`** antes de repassar ao container; o `next.config.ts` trata isso com
+  *rewrites* que devolvem o prefixo (a porta usada vem de `PORT`, 7520 por padrão). Funciona com ou sem retirada do
+  prefixo.
+- **O navegador chama caminhos relativos** (`/condominio/gateway/morador` e `/condominio/gateway/financeiro`), no mesmo
+  endereço do site. Por isso não há problema de CORS.
+- **O login é feito no MS Moradores.** O mesmo token (JWT) é enviado ao MS Financeiro, que o valida com o mesmo
+  `JWT_SECRET`.
+- **O gateway precisa repassar** o header `Authorization`, os métodos `PATCH`/`DELETE` e os corpos de erro (400/401/403)
+  **sem alterar**. Se ele não fizer isso, o front falha em produção mesmo estando tudo certo no código. Para a renovação da
+  sessão, o gateway também precisa liberar `POST /auth/refresh` e `POST /auth/logout` como rotas públicas do MS Moradores.
 
 Repositórios do projeto:
-[Backend — MS Moradores](https://github.com/BeSenna/Moradores-Proptech) (branch `feat/prisma-7`) · [Backend — MS Financeiro](https://github.com/Mathias-byte/TecWeb2Ava1) · este frontend.
+[Backend — MS Moradores](https://github.com/BeSenna/Moradores-Proptech) ·
+[Gateway](https://github.com/BeSenna/Gateway-Proptech) ·
+[Backend — MS Financeiro](https://github.com/Mathias-byte/TecWeb2Ava1) · este frontend.
 
 ## 2. O que é real e o que é simulado
 
 | Módulo | De onde vêm os dados |
 |---|---|
-| Login, Blocos, Imóveis, Moradores, Relação (vínculos), Usuários | **API real** — MS Moradores, via gateway |
+| Login, Blocos, Imóveis, Moradores, Relação (vínculos), Usuários | **API real**: MS Moradores, via gateway |
 | Portal do Morador → "Meu Imóvel" | **API real** |
-| Financeiro (cobranças, boletos, pagamentos, despesas, receitas) e Portal do Morador → "Financeiro" | **API real** — MS Financeiro, via gateway |
-| Serviços (áreas comuns, reservas, ocorrências, manutenções, avisos) | **Simulado** — guardado no `localStorage` do navegador |
+| Financeiro (cobranças, boletos, pagamentos, despesas, receitas) e Portal do Morador → "Financeiro" | **API real**: MS Financeiro, via gateway |
+| Serviços (áreas comuns, reservas, ocorrências, manutenções, avisos) | **Simulado**: guardado no `localStorage` do navegador |
 
-O microsserviço de Serviços ainda não existe. Suas telas mostram a etiqueta **DADOS SIMULADOS**; esses dados ficam só no seu navegador: não vão para o banco e cada pessoa vê os seus. Quando o serviço existir, trocar o mock pela API não muda nenhuma tela (ver [seção 9](#9-estrutura-do-código)).
+O microsserviço de Serviços ainda não existe. Suas telas mostram a etiqueta **DADOS SIMULADOS**. Esses dados ficam só no
+seu navegador: não vão para o banco e cada pessoa vê os seus. Quando o serviço existir, trocar o mock pela API não muda
+nenhuma tela (veja a [seção 9](#9-estrutura-do-código)).
 
-No Financeiro, o síndico gerencia tudo; o **morador só consulta** as cobranças, boletos e pagamentos do(s) imóvel(is) dele. Registrar um pagamento atualiza sozinho a situação da cobrança. "Excluir" nunca apaga: o registro fica inativo.
+No Financeiro, o síndico gerencia tudo; o **morador só consulta** as cobranças, boletos e pagamentos do(s) imóvel(is)
+dele. Registrar um pagamento atualiza sozinho a situação da cobrança. "Excluir" nunca apaga: o registro fica inativo.
 
 ---
 
@@ -67,19 +115,21 @@ No Financeiro, o síndico gerencia tudo; o **morador só consulta** as cobrança
 
 ### Pré-requisitos
 
-- **Node.js 20.9 ou mais novo** (o projeto foi testado com 22). Confira: `node -v`.
+- **Node.js 20.9 ou mais novo** (o projeto foi testado com 22; o Docker usa o 22). Confira: `node -v`.
 - **Git**.
 - O **MS Moradores rodando** na porta **7522** (veja o README do backend). Sem ele, o login não funciona.
+- Para usar o Financeiro, o **MS Financeiro** também precisa estar no ar, na porta **7523**.
 
 ### Passo 1 — Suba o backend
 
-No repositório do backend (outro terminal):
+No repositório do backend (outro terminal), siga o README dele. O caminho mais curto, com o Infisical:
 
 ```bash
-npx nest start
+npm run start:dev
 ```
 
-Espere aparecer `MS Moradores rodando em http://localhost:7522/condominio/morador`. Anote a senha do síndico (`ADMIN_SENHA` do `.env` do backend).
+Espere aparecer `MS Moradores rodando em http://localhost:7522`. Anote a senha do síndico (`ADMIN_SENHA`, definida no
+Infisical ou no `.env` do backend).
 
 ### Passo 2 — Baixe e instale o frontend
 
@@ -95,7 +145,8 @@ npm install
 cp .env.example .env.local
 ```
 
-O `.env.local` já vem pronto para desenvolvimento (veja [Variáveis de ambiente](#4-variáveis-de-ambiente)). Esse arquivo **não vai para o Git**.
+O `.env.local` já vem pronto para desenvolvimento (veja [Variáveis de ambiente](#4-variáveis-de-ambiente)). Esse arquivo
+**não vai para o Git**.
 
 ### Passo 4 — Rode
 
@@ -103,37 +154,48 @@ O `.env.local` já vem pronto para desenvolvimento (veja [Variáveis de ambiente
 npm run dev
 ```
 
-Abra <http://localhost:3000/> (a raiz do site é a tela de login; `/login` só redireciona para ela). Depois de entrar, o síndico vai para `/dashboard` e o morador para `/portal`. Use **`localhost`** (e não `127.0.0.1`): em desenvolvimento o Next.js pode bloquear a página aberta por outro endereço.
+Abra <http://localhost:3000/> (a raiz do site é a tela de login; `/login` só redireciona para ela). Depois de entrar, o
+síndico vai para `/dashboard` e o morador para `/portal`. Use **`localhost`** (e não `127.0.0.1`): em desenvolvimento o
+Next.js pode bloquear a página aberta por outro endereço.
 
-> Em desenvolvimento, o próprio Next.js faz o papel do gateway: ele encaminha `/condominio/gateway/morador/*` para o MS Moradores em `http://localhost:7522` (`API_PROXY_TARGET`) e `/condominio/gateway/financeiro/*` para o MS Financeiro em `http://localhost:7523` (`FINANCEIRO_PROXY_TARGET`). Por isso os dois backends têm que estar no ar para usar o Financeiro.
+> Em desenvolvimento, o próprio Next.js faz o papel do gateway: ele encaminha `/condominio/gateway/morador/*` para o
+> MS Moradores em `http://localhost:7522` (`API_PROXY_TARGET`) e `/condominio/gateway/financeiro/*` para o MS Financeiro
+> em `http://localhost:7523` (`FINANCEIRO_PROXY_TARGET`). Por isso os dois backends têm que estar no ar para usar o
+> Financeiro.
 
 ### Passo 5 — Entre
 
-Informe usuário e senha e clique em **Entrar**. O botão é um só: o sistema reconhece o perfil pela conta e abre a área certa.
+Informe usuário e senha e clique em **Entrar**. O botão é um só: o sistema reconhece o perfil pela conta e abre a área
+certa.
 
 - **Síndico:** usuário `admin` e a `ADMIN_SENHA` do backend → cai no painel.
-- **Morador:** a conta criada pelo síndico (veja a [seção 5](#5-como-testar-roteiro-de-5-minutos)) → cai no Portal do Morador.
+- **Morador:** a conta criada pelo síndico (veja a [seção 5](#5-como-testar-roteiro-de-5-minutos)) → cai no Portal do
+  Morador.
 
 ---
 
 ## 4. Variáveis de ambiente
 
-O frontend **não tem segredos**. As variáveis `NEXT_PUBLIC_*` são gravadas no JavaScript que o navegador baixa, então qualquer pessoa pode vê-las. **Não use o Infisical para o frontend** e nunca coloque senha ou token nele.
+O frontend **não tem segredos**. As variáveis `NEXT_PUBLIC_*` são gravadas no JavaScript que o navegador baixa, então
+qualquer pessoa pode vê-las. **Não use o Infisical para o frontend** e nunca coloque senha ou token nele.
 
 | Variável | Para que serve | Desenvolvimento | Produção |
 |---|---|---|---|
 | `NEXT_PUBLIC_BASE_PATH` | Subcaminho onde o site é publicado | vazio | `/condominio` |
-| `NEXT_PUBLIC_API_URL` | Base da API **como o navegador a enxerga** (via gateway) | `/condominio/gateway/morador` | `/condominio/gateway/morador` |
+| `NEXT_PUBLIC_API_URL` | Base da API do MS Moradores **como o navegador a enxerga** (via gateway) | `/condominio/gateway/morador` | `/condominio/gateway/morador` |
 | `NEXT_PUBLIC_FINANCEIRO_API_URL` | Base da API do Financeiro **como o navegador a enxerga** (via gateway) | `/condominio/gateway/financeiro` | `/condominio/gateway/financeiro` |
 | `API_PROXY_TARGET` | Só no `npm run dev`: endereço do MS Moradores para onde o Next encaminha as chamadas | `http://localhost:7522` | *(não usar)* |
 | `FINANCEIRO_PROXY_TARGET` | Só no `npm run dev`: endereço do MS Financeiro | `http://localhost:7523` | *(não usar)* |
 
 Duas regras importantes:
 
-1. **`NEXT_PUBLIC_*` são lidas no build.** Se mudar o valor, é preciso gerar o build de novo (`npm run dev` reinicia sozinho; no Docker, rode `docker compose up -d --build`).
-2. **Com `NEXT_PUBLIC_BASE_PATH=/condominio`, o site passa a responder em `/condominio/...`** (por exemplo `http://localhost:3000/condominio`). Em desenvolvimento deixe vazio para usar `http://localhost:3000/login`.
+1. **`NEXT_PUBLIC_*` são lidas no build.** Se mudar o valor, é preciso gerar o build de novo (`npm run dev` reinicia
+   sozinho; no Docker, rode `docker compose up -d --build`).
+2. **Com `NEXT_PUBLIC_BASE_PATH=/condominio`, o site passa a responder em `/condominio/...`** (por exemplo
+   `http://localhost:3000/condominio`). Em desenvolvimento deixe vazio para usar `http://localhost:3000/`.
 
-Em produção, quem define essas variáveis é o pipeline do Jenkins (veja a [seção 7](#7-publicar-no-servidor-jenkins)), e não um arquivo `.env`.
+Em produção, quem define essas variáveis é o pipeline do Jenkins (veja a [seção 7](#7-publicar-no-servidor-jenkins)), e
+não um arquivo `.env`.
 
 ---
 
@@ -144,17 +206,25 @@ Com o backend e o frontend no ar:
 1. Entre como **síndico**.
 2. **Blocos → Novo:** crie um bloco (ex.: "Bloco A").
 3. **Imóveis → Novo:** crie um imóvel no bloco (ex.: apartamento 101).
-4. **Moradores → Novo:** cadastre um morador. O **CPF precisa ser válido**: o formulário confere os dígitos verificadores, e o backend também.
+4. **Moradores → Novo:** cadastre um morador. O **CPF precisa ser válido**: o formulário confere os dígitos
+   verificadores, e o backend também.
    - Use, por exemplo, `529.982.247-25` (válido).
    - `111.111.111-11` e `529.982.247-24` são recusados.
-5. **Relação → Nova relação:** ligue o morador ao imóvel (tipo Proprietário, data de início) e ative **"Conceder acesso ao Portal do Morador"**. Informe um login e uma senha que siga a [política de senha](#10-como-funciona-por-dentro) (8 a 16 caracteres, com maiúscula, minúscula, número e caractere especial, ex.: `Senha@1234`). Isso cria a conta do morador já vinculada.
+5. **Relação → Nova relação:** ligue o morador ao imóvel (tipo Proprietário, data de início) e ative **"Conceder acesso
+   ao Portal do Morador"**. Informe um login e uma senha que siga a [política de senha](#10-como-funciona-por-dentro)
+   (8 a 16 caracteres, com maiúscula, minúscula, número e caractere especial, ex.: `Senha@1234`). Isso cria a conta do
+   morador já vinculada.
 
-   > **Alternativa:** se a relação já existe sem login, vá em **Usuários → Novo**, escolha o perfil **MORADOR**, selecione a relação no campo **Relação** e defina login e senha. A relação precisa estar ativa e sem conta. A ligação só é feita **na criação** da conta.
+   > **Alternativa:** se a relação já existe sem login, vá em **Usuários → Novo**, escolha o perfil **MORADOR**,
+   > selecione a relação no campo **Relação** e defina login e senha. A relação precisa estar ativa e sem conta. A
+   > ligação só é feita **na criação** da conta.
 6. Saia (botão **Sair**, no canto inferior do menu lateral) e entre com essa conta, na mesma tela de login.
 7. No portal, abra **Meu Imóvel**: deve aparecer o imóvel que você vinculou.
-8. Como morador, tente abrir uma URL do painel do síndico (ex.: `/blocos`): você é redirecionado. O morador só enxerga os próprios dados.
+8. Como morador, tente abrir uma URL do painel do síndico (ex.: `/blocos`): você é redirecionado. O morador só enxerga os
+   próprios dados.
 
 Para **zerar os dados simulados** (Serviços), abra o console do navegador (F12) e rode:
+
 ```js
 Object.keys(localStorage).filter(k => k.startsWith('proptech.mock.')).forEach(k => localStorage.removeItem(k))
 ```
@@ -177,15 +247,18 @@ docker compose up -d --build
   e abra <http://localhost:7520/condominio>.
 - Para parar e remover: `docker compose down`.
 
-**Limitação:** a imagem Docker **não tem o proxy de desenvolvimento**. Sem o gateway no ar, o login pelo container falha com erro de conexão, e isso não é defeito do front. Para testar o fluxo completo na sua máquina, use o `npm run dev` (seção 3).
+**Limitação:** a imagem Docker **não tem o proxy de desenvolvimento**. Sem o gateway no ar, o login pelo container falha
+com erro de conexão, e isso não é defeito do front. Para testar o fluxo completo na sua máquina, use o `npm run dev`
+(seção 3).
 
-> Não rode esse comando com `npx infisical run ...`: o frontend não está ligado a nenhum projeto do Infisical e também não precisa de segredos. O erro `Please either run infisical init to connect to a project…` aparece por esse motivo.
+> Não rode esse comando com `npx infisical run ...`: o frontend não está ligado a nenhum projeto do Infisical e também
+> não precisa de segredos. O erro `Please either run infisical init to connect to a project…` aparece por esse motivo.
 
 ---
 
 ## 7. Publicar no servidor (Jenkins)
 
-O repositório tem **dois pipelines com o mesmo fluxo**:
+O **Jenkins** é o robô que publica o site sozinho. O repositório tem **dois pipelines com o mesmo fluxo**:
 
 | Arquivo | Agente | Comandos |
 |---|---|---|
@@ -203,20 +276,25 @@ O repositório tem **dois pipelines com o mesmo fluxo**:
 ### O que o pipeline faz
 
 1. Baixa o código da branch `main`.
-2. `docker compose config` — valida o `docker-compose.yml`.
-3. `docker compose build` — gera a imagem (aqui as variáveis `NEXT_PUBLIC_*` são gravadas).
-4. `docker compose up -d --force-recreate` — sobe o container `proptech-frontend` na porta **7520**.
-5. Confere se o container está rodando e se `/condominio` responde.
+2. `docker compose config`: valida o `docker-compose.yml`.
+3. `docker compose build`: gera a imagem (aqui as variáveis `NEXT_PUBLIC_*` são gravadas).
+4. `docker compose up -d --force-recreate`: sobe o container `proptech-frontend` na porta **7520**.
+5. Confere se o container está rodando e se `/condominio` responde (por até 30 s).
 
-No Console Output, procure: `Container em execução.` e `Frontend respondendo.`. Se a última etapa ficar **amarela**, o container subiu mas a página não respondeu a tempo: veja o `docker logs` que aparece no fim do log.
+No Console Output, procure: `Container em execução.` e `Frontend respondendo.`. Se a última etapa ficar **amarela**, o
+container subiu mas a página não respondeu a tempo: veja o `docker logs` que aparece no fim do log.
 
-As variáveis (`NEXT_PUBLIC_BASE_PATH=/condominio` e `NEXT_PUBLIC_API_URL=/condominio/gateway/morador`) ficam no bloco `environment { }` do pipeline. Para mudar, edite o `Jenkinsfile`/`JenkinsfileLinux`, faça o push e rode o job de novo.
+As variáveis (`NEXT_PUBLIC_BASE_PATH=/condominio`, `NEXT_PUBLIC_API_URL=/condominio/gateway/morador` e
+`NEXT_PUBLIC_FINANCEIRO_API_URL=/condominio/gateway/financeiro`) ficam no bloco `environment { }` do pipeline. Para mudar,
+edite o `Jenkinsfile`/`JenkinsfileLinux`, faça o push e rode o job de novo.
 
 ### Conferindo depois do deploy
 
 1. Abra <http://academico3.rj.senac.br/condominio>.
 2. Entre como síndico e navegue pelos cadastros.
-3. Se o login falhar com erro de conexão ou 404, o problema está no **gateway** ou no backend, não no front. Confira com o grupo se o gateway aponta para o MS Moradores (porta 7522) e se repassa `Authorization`, `PATCH`/`DELETE` e os corpos de erro sem alterar.
+3. Se o login falhar com erro de conexão ou 404, o problema está no **gateway** ou no backend, não no front. Confira com
+   o grupo se o gateway aponta para o MS Moradores (porta 7522) e se repassa `Authorization`, `PATCH`/`DELETE` e os
+   corpos de erro sem alterar.
 
 ---
 
@@ -237,7 +315,8 @@ As variáveis (`NEXT_PUBLIC_BASE_PATH=/condominio` e `NEXT_PUBLIC_API_URL=/condo
 
 ## 9. Estrutura do código
 
-O projeto segue a organização sugerida nas aulas de React: **a página coordena, os componentes apresentam e o service comunica**.
+O projeto segue a organização sugerida nas aulas de React: **a página coordena, os componentes apresentam e o service
+comunica**.
 
 ```
 src/
@@ -258,63 +337,109 @@ src/
   services/                http (fetch, erros, JWT), authService, moradorService e financeiroService (chamadas à API)
 ```
 
-**Como as telas nascem:** as telas de lista, novo, detalhe e editar são **genéricas**. Cada recurso (bloco, imóvel, morador…) é descrito por uma configuração (`ResourceConfig`): campos, colunas, filtros e como converter o formulário em dados da API.
+**Como as telas nascem.** As telas de lista, novo, detalhe e editar são **genéricas**. Cada recurso (bloco, imóvel,
+morador…) é descrito por uma configuração (`ResourceConfig`): campos, colunas, filtros e como converter o formulário em
+dados da API.
 
 **Para adicionar um recurso novo:**
-1. Crie o `ResourceConfig` em `src/resources/moradores/` ou `src/resources/financeiro/` (API real) ou `src/resources/simulados/` (mock).
+
+1. Crie o `ResourceConfig` em `src/resources/moradores/` ou `src/resources/financeiro/` (API real) ou
+   `src/resources/simulados/` (mock).
 2. Exporte no `index.ts` da pasta e inclua em `RESOURCES` (`src/resources/index.ts`).
 3. As quatro telas aparecem sozinhas nas rotas `[recurso]`.
 
-**Trocar um mock pela API real:** os mocks e a API usam a mesma interface (`Adapter`, em `src/services/moradorService.ts` — `makeApiAdapter(caminho, serviço)` — e `src/mock/store.ts`). Troque o adaptador do recurso e nenhuma tela precisa mudar.
+**Trocar um mock pela API real.** Os mocks e a API usam a mesma interface (`Adapter`, em
+`src/services/moradorService.ts` — `makeApiAdapter(caminho, serviço)` — e `src/mock/store.ts`). Troque o adaptador do
+recurso e nenhuma tela precisa mudar.
 
 ---
 
 ## 10. Como funciona por dentro
 
-- **Sessão:** o login devolve um JWT, guardado no `localStorage` (`proptech.token`). A sessão é revalidada em `/auth/me`. As chamadas de login e sessão ficam em `src/services/authService.ts`.
-- **Perfil pela conta:** não existe escolha de perfil na tela de login. A API devolve o perfil da conta, e o front só redireciona: síndico para o painel, morador para o portal.
-- **Erro 401:** qualquer resposta 401 (token vencido ou usuário desativado — o backend consulta o banco a cada requisição) encerra a sessão e volta ao login.
-- **Erro 403:** a resposta em inglês do NestJS ("Forbidden resource") vira "Acesso negado. Você não tem permissão para esta ação."; se a API mandar uma mensagem própria, ela é mantida.
-- **Tempo limite:** toda chamada à API é cancelada se não houver resposta em 10 s, com a mensagem "A API demorou mais de 10 s para responder. Tente novamente." (`TIMEOUT_MS`, em `src/services/http.ts`).
-- **Logout:** além de apagar o token e a sessão, limpa o cache em memória de consultas (moradores, relações, blocos), para os dados do síndico não sobreviverem na aba.
-- **Guarda de perfil:** as áreas do síndico e do morador só renderizam depois de a sessão ser lida no navegador (por isso não há erro de hidratação). Um perfil não acessa a área do outro.
-- **Privacidade (LGPD):** no backend, a lista de moradores e a de relações são só do síndico. O Portal do Morador lê apenas o **próprio** cadastro (`GET /morador/:id` com o `moradorId` da sessão); qualquer outro id devolve 403.
-- **CPF:** o formulário confere os dígitos verificadores antes de enviar (`cpfValido`, em `src/lib/format.ts`, mesma regra do backend). Se estiver errado, o aviso aparece e nada é enviado à API.
-- **Validação própria por campo:** `validate` em `FieldDef` (`src/models/types.ts`) roda antes do envio; a mensagem aparece no topo do formulário. A senha de usuário, por exemplo, segue a política de senha.
-- **Política de senha:** de 8 a 16 caracteres, com letra maiúscula, minúscula, número e caractere especial (`src/lib/senha.ts`). É a mesma regra do backend, que é quem a garante; o front só orienta, mostrando a dica abaixo do campo e a mensagem do requisito que falta. Vale ao criar usuário, ao trocar a senha e ao conceder acesso pela relação. O login continua aceitando contas antigas.
-- **Telas de carregamento e erro:** `src/app/loading.tsx` ("Carregando…", com `role="status"`), `error.tsx` (erro ao renderizar uma página, com botão "Tentar novamente") e `global-error.tsx` (erro no layout raiz). Erros de chamada à API continuam aparecendo no próprio formulário ou lista.
-- **Acessibilidade das tabelas:** cada tabela tem `caption` (só para leitores de tela) e `th scope="col"`; a coluna ordenada informa `aria-sort`.
-- **Campos condicionais:** `visibleWhen` em `FieldDef` mostra um campo só quando a condição vale (ex.: o campo **Relação** de Usuários → Novo só aparece para o perfil MORADOR). Campo escondido não é validado nem enviado.
-- **Conta ligada à relação:** a conta de um morador fica ligada a uma **relação**. Essa ligação só é feita na criação da conta (por "Conceder acesso" na relação ou pelo campo **Relação** em Usuários → Novo); o backend não religa depois.
-- **Editar com campos vazios:** ao salvar uma edição com campos opcionais limpos (e-mail, telefone, datas, matrícula…), o front envia `null`, e o backend limpa o campo.
-- **Consultas que chegam fora de ordem:** as listas e o detalhe descartam a resposta de uma consulta que já foi substituída por outra (por exemplo, ao digitar rápido na busca). A busca espera 300 ms antes de consultar a API.
-- **Datas:** o "hoje" usado nos formulários é o do fuso do navegador (e não o UTC), para não virar o dia depois das 21h no horário de Brasília.
+Esta seção explica o comportamento do site, item por item. Os termos técnicos aparecem no glossário do início.
+
+### Sessão e segurança
+
+- **Sessão:** o login devolve um token de acesso (JWT) e um refresh token. Ficam no `localStorage` do navegador
+  (`proptech.token` e `proptech.refresh`), junto com os dados do usuário (`proptech.user`). A sessão é revalidada em
+  `/auth/me`. As chamadas de login, sessão e saída ficam em `src/services/authService.ts`.
+- **Perfil pela conta:** não existe escolha de perfil na tela de login. A API devolve o perfil da conta, e o front só
+  redireciona: síndico para o painel, morador para o portal.
+- **Erro 401 e renovação automática:** o token de acesso tem vida curta (15 minutos no ambiente do grupo). Quando uma
+  chamada recebe `401`, o site pede um token novo ao backend usando o refresh token (`POST /auth/refresh`) e **repete a
+  chamada** sem o usuário perceber. Se várias chamadas falham ao mesmo tempo, todas esperam a **mesma** renovação (o
+  refresh token é de uso único). O site só encerra a sessão e volta ao login se a renovação for recusada (refresh token
+  vencido ou já usado, ou conta desativada). Uma falha passageira do servidor (5xx, gateway fora do ar) **não** derruba a
+  sessão. As rotas `/auth/login`, `/auth/refresh` e `/auth/logout` nunca passam por essa renovação.
+- **Erro 403:** a resposta em inglês do NestJS ("Forbidden resource") vira "Acesso negado. Você não tem permissão para esta
+  ação."; se a API mandar uma mensagem própria, ela é mantida.
+- **Tempo limite:** toda chamada à API é cancelada se não houver resposta em 10 s, com a mensagem "A API demorou mais de
+  10 s para responder. Tente novamente." (`TIMEOUT_MS`, em `src/services/http.ts`).
+- **Logout:** avisa o backend (`POST /auth/logout`, que revoga a sessão), apaga o token e a sessão e limpa o cache em
+  memória de consultas (moradores, relações, blocos), para os dados do síndico não sobreviverem na aba.
+- **Guarda de perfil:** as áreas do síndico e do morador só renderizam depois de a sessão ser lida no navegador (por isso
+  não há erro de hidratação). Um perfil não acessa a área do outro.
+- **Privacidade (LGPD):** no backend, a lista de moradores e a de relações são só do síndico. O Portal do Morador lê
+  apenas o **próprio** cadastro (`GET /morador/:id` com o `moradorId` da sessão); qualquer outro id devolve 403.
+
+### Formulários e validações
+
+- **CPF:** o formulário confere os dígitos verificadores antes de enviar (`cpfValido`, em `src/lib/format.ts`, mesma regra
+  do backend). Se estiver errado, o aviso aparece e nada é enviado à API.
+- **Validação própria por campo:** `validate` em `FieldDef` (`src/models/types.ts`) roda antes do envio; a mensagem
+  aparece no topo do formulário. A senha de usuário, por exemplo, segue a política de senha.
+- **Política de senha:** de 8 a 16 caracteres, com letra maiúscula, minúscula, número e caractere especial
+  (`src/lib/senha.ts`). É a mesma regra do backend, que é quem a garante; o front só orienta, mostrando a dica abaixo do
+  campo e a mensagem do requisito que falta. Vale ao criar usuário, ao trocar a senha e ao conceder acesso pela relação.
+  O login continua aceitando contas antigas.
+- **Campos condicionais:** `visibleWhen` em `FieldDef` mostra um campo só quando a condição vale (ex.: o campo **Relação**
+  de Usuários → Novo só aparece para o perfil MORADOR). Campo escondido não é validado nem enviado.
+- **Conta ligada à relação:** a conta de um morador fica ligada a uma **relação**. Essa ligação só é feita na criação da
+  conta (por "Conceder acesso" na relação ou pelo campo **Relação** em Usuários → Novo); o backend não religa depois.
+- **Editar com campos vazios:** ao salvar uma edição com campos opcionais limpos (e-mail, telefone, datas, matrícula…), o
+  front envia `null`, e o backend limpa o campo.
+
+### Telas e experiência
+
+- **Telas de carregamento e erro:** `src/app/loading.tsx` ("Carregando…", com `role="status"`), `error.tsx` (erro ao
+  renderizar uma página, com botão "Tentar novamente") e `global-error.tsx` (erro no layout raiz). Erros de chamada à API
+  continuam aparecendo no próprio formulário ou lista.
+- **Acessibilidade das tabelas:** cada tabela tem `caption` (só para leitores de tela) e `th scope="col"`; a coluna
+  ordenada informa `aria-sort`.
+- **Consultas que chegam fora de ordem:** as listas e o detalhe descartam a resposta de uma consulta que já foi
+  substituída por outra (por exemplo, ao digitar rápido na busca). A busca espera 300 ms antes de consultar a API.
+- **Cache curto:** as consultas de moradores, relações e blocos ficam em memória por 15 s, para não repetir a mesma
+  chamada a cada tela.
+- **Datas:** o "hoje" usado nos formulários é o do fuso do navegador (e não o UTC), para não virar o dia depois das 21h no
+  horário de Brasília.
 - **Fonte:** a Inter vem do Google Fonts; sem internet o navegador usa a fonte do sistema.
-- **Idioma (PT/EN):** o botão **PT | EN** fica no topo (login, painel do síndico e portal). A escolha é guardada no `localStorage` (`proptech-idioma`) e o padrão é português. Sem biblioteca externa: o texto em português é a chave, e `src/i18n/en.ts` guarda a tradução. No código, use `t('Texto em português')` (ou `useT()` em componentes); variáveis entram como `t('{n} moradores', { n })`. Quando a mesma palavra tem sentidos diferentes, use um contexto após a barra (`t('Início|menu')`). Texto sem tradução aparece em português. Mensagens da API são traduzidas por `tApi` quando há correspondência; dados cadastrados (nomes, observações) não são traduzidos. Para um novo idioma, acrescente um dicionário e inclua-o em `src/i18n/index.ts`.
+- **Tema claro/escuro:** a escolha é guardada no `localStorage` (`proptech-tema`).
+- **Idioma (PT/EN):** o botão **PT | EN** fica no topo (login, painel do síndico e portal). A escolha é guardada no
+  `localStorage` (`proptech-idioma`) e o padrão é português. Sem biblioteca externa: o texto em português é a chave, e
+  `src/i18n/en.ts` guarda a tradução. No código, use `t('Texto em português')` (ou `useT()` em componentes); variáveis
+  entram como `t('{n} moradores', { n })`. Quando a mesma palavra tem sentidos diferentes, use um contexto após a barra
+  (`t('Início|menu')`). Texto sem tradução aparece em português. Mensagens da API são traduzidas por `tApi` quando há
+  correspondência; dados cadastrados (nomes, observações) não são traduzidos. Para um novo idioma, acrescente um dicionário
+  e inclua-o em `src/i18n/index.ts`.
 
 ---
 
 ## 11. Problemas comuns
 
-| Sintoma | Causa provável | O que fazer |
-|---|---|---|
-| Login: "API indisponível (erro 500). Verifique se o MS Moradores está no ar." ou "Não foi possível falar com a API…" | Backend desligado, ou `API_PROXY_TARGET` ausente no `.env.local` | Suba o backend (`npx nest start`) e confira `API_PROXY_TARGET=http://localhost:7522`; reinicie o `npm run dev` |
-| Login: "Login ou senha inválidos" | Usuário ou senha errados | Use `admin` e a `ADMIN_SENHA` do backend. O síndico só é criado se ainda não existir um |
-| "Esta conta ainda não está vinculada a um morador" (portal) | A conta de morador foi criada sem relação | Crie o acesso em **Relação → Nova relação → Conceder acesso**, ou em **Usuários → Novo** escolhendo a **Relação**. Uma conta que já foi criada solta não pode ser ligada depois: crie outro login já ligado à relação e desative o antigo |
-| "CPF inválido" ao cadastrar | CPF com dígito verificador errado | Use um CPF válido, ex.: `529.982.247-25` |
-| "A senha deve ter entre 8 e 16 caracteres." / "…maiúscula e uma minúscula" / "…um número" / "…um caractere especial" | A senha não segue a política de senha | Use de 8 a 16 caracteres, com maiúscula, minúscula, número e caractere especial (ex.: `Senha@1234`) |
-| "Acesso negado. Você não tem permissão para esta ação." | A API respondeu 403: o perfil da conta não pode fazer isso | Entre com uma conta de síndico, ou peça a permissão |
-| "A API demorou mais de 10 s para responder." | Backend ou gateway lento ou travado; banco fora do ar | Tente de novo; confira `GET /condominio/morador/health` do backend (deve responder `Healthy`) |
-| `http://localhost:3000/` dá 404 | `NEXT_PUBLIC_BASE_PATH=/condominio` no `.env.local` | Deixe vazio (ou acesse `/condominio`) e reinicie o `npm run dev` |
-| A tela carrega, mas os botões não respondem (em dev) | Página aberta por `127.0.0.1`, que o Next.js em desenvolvimento pode bloquear | Abra por `http://localhost:3000` |
-| Mudei uma variável `NEXT_PUBLIC_*` e nada mudou | Elas são lidas no build | Reinicie o `npm run dev` ou rode `docker compose up -d --build` |
-| `port is already allocated` / `EADDRINUSE` | Porta 3000 (dev) ou 7520 (Docker) ocupada | Veja quem usa: `ss -ltnp \| grep 7520`; pare o processo ou o container (`docker ps`, `docker stop NOME`) |
-| `Please either run infisical init…` ao subir o Docker | Foi usado `npx infisical run` — o front não usa Infisical | Rode só `docker compose up -d --build` |
-| Container sobe, mas o login mostra erro de conexão com a API | A imagem não tem o proxy de desenvolvimento; o gateway não está acessível | Em teste local use `npm run dev`; em produção confira o gateway |
-| Em produção: 401 após o login, ou PATCH/DELETE falham | O gateway não repassa `Authorization` ou bloqueia os métodos | Corrija no gateway (veja a [seção 1](#1-como-o-sistema-se-encaixa)) |
-| Mensagens de erro da API não aparecem | O gateway troca o corpo das respostas de erro | O gateway precisa repassar os corpos 400/401/403 sem alterar |
-| Dados de Serviços sumiram | São simulados e ficam no navegador | Normal ao trocar de navegador ou limpar os dados do site |
-| Financeiro: "Não foi possível falar com a API. Verifique se o MS Financeiro está rodando." | MS Financeiro desligado, ou `FINANCEIRO_PROXY_TARGET` ausente no `.env.local` | Suba o MS Financeiro e confira `FINANCEIRO_PROXY_TARGET=http://localhost:7523`; reinicie o `npm run dev` |
-| Financeiro: 401 logo após entrar | O `JWT_SECRET` do MS Financeiro é diferente do MS Moradores | Use o mesmo valor nos dois (Infisical) |
-| Portal: "Nenhuma cobrança encontrada" para um morador com cobranças | O token foi emitido antes do Moradores passar a incluir os imóveis | Sair e entrar de novo |
-| Tela sem a fonte Inter | Sem acesso ao Google Fonts | Sem problema: o navegador usa a fonte do sistema |
+| Sintoma | Causa provável e o que fazer |
+|---|---|
+| Login falha com "erro de conexão" em `npm run dev` | O MS Moradores não está no ar na porta 7522. Suba o backend e confira `API_PROXY_TARGET` no `.env.local` |
+| O Financeiro não carrega em `npm run dev` | O MS Financeiro não está no ar na porta 7523 (`FINANCEIRO_PROXY_TARGET`) |
+| Login falha com erro de conexão no container Docker local | Esperado: a imagem não tem o proxy de desenvolvimento. Use `npm run dev` ou suba o gateway |
+| Login falha com erro de conexão ou `404` no servidor | O problema costuma estar no gateway ou no backend. Confirme se o gateway aponta para a porta 7522 e repassa `Authorization`, `PATCH`/`DELETE` e os corpos de erro sem alterar |
+| O site é desconectado e volta ao login a cada 15 minutos | O gateway não tem `POST /auth/refresh` e `POST /auth/logout` como rotas públicas do MS Moradores (veja o README do gateway) |
+| A página dá `404` ou abre sem estilo | `NEXT_PUBLIC_BASE_PATH` está diferente do endereço aberto. Com `/condominio` no valor, o site responde em `/condominio/...` |
+| Mudei uma `NEXT_PUBLIC_*` e nada mudou | Essas variáveis são lidas no build. Reinicie o `npm run dev` ou rode `docker compose up -d --build` |
+| `Please either run infisical init to connect to a project…` | O frontend não usa o Infisical. Rode o comando sem `npx infisical run` |
+| A página não carrega em `127.0.0.1:3000` | Em desenvolvimento use `localhost`; o Next.js pode bloquear o outro endereço |
+| "CPF inválido" ao cadastrar um morador | O CPF precisa ter dígitos verificadores corretos. Para testar, use `529.982.247-25` |
+| Erro de senha ao criar usuário ou conceder acesso | A senha precisa ter de 8 a 16 caracteres, com maiúscula, minúscula, número e caractere especial (ex.: `Senha@1234`) |
+| `403` / "Acesso negado" ao abrir uma tela | O perfil da conta não tem permissão para aquela ação (por exemplo, morador tentando a área do síndico) |
+| "A API demorou mais de 10 s para responder" | O backend ou o gateway está lento ou fora do ar. Tente de novo e confira os serviços |
+| Os dados de Serviços (reservas, ocorrências…) sumiram | São simulados e ficam no navegador; trocar de navegador ou limpar o `localStorage` apaga. Para zerar de propósito, veja a [seção 5](#5-como-testar-roteiro-de-5-minutos) |
+| Job do Jenkins com a última etapa amarela | O container subiu, mas `/condominio` não respondeu a tempo. Veja o `docker logs` no fim do log do job |
