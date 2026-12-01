@@ -3,14 +3,14 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "echo Acesse: http://localhost:7520/financeiro && npx cross-env NODE_OPTIONS=\"--require ./fix.js\" next dev -p 7520",
     "build": "next build",
     "start": "next start -p 7520",
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit"
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "^16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0"
   },
