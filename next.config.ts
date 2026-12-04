@@ -38,7 +38,7 @@ const nextConfig: NextConfig = {
       beforeFiles: devolvePrefixo,
       afterFiles: [
         ...(apiProxy ? [{ source: `${apiBase}/:path*`, destination: `${apiProxy}/condominio/morador/:path*`, basePath: false as const }] : []),
-        ...(finProxy ? [{ source: "/condominio/financeiro/:path*", destination: "http://127.0.0*", basePath: false as const }] : []),
+        ...(finProxy ? [{ source: `${finBase}/:path*`, destination: `${finProxy}/:path*`, basePath: false as const }] : []),
 
       ],
       fallback: [],
