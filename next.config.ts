@@ -7,8 +7,9 @@ import type { NextConfig } from "next";
 const basePath = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
 // Só para desenvolvimento/testes: faz o papel do gateway, encaminhando NEXT_PUBLIC_API_URL/* para o
-// MS Moradores local (que atende em /condominio/morador) e NEXT_PUBLIC_FINANCEIRO_API_URL/* para o
-// MS Financeiro local (/condominio/financeiro). Em produção quem faz isso é o gateway.
+// MS Moradores local e NEXT_PUBLIC_FINANCEIRO_API_URL/* para o MS Financeiro local. Os dois backends atendem na
+// RAIZ (/auth/login, /cobrancas, /health...), sem prefixo (API_PREFIX vazio), igual ao destino cadastrado no gateway.
+// Em produção quem faz isso é o gateway.
 const apiBase = process.env.NEXT_PUBLIC_API_URL ?? "/condominio/gateway/morador";
 const apiProxy = process.env.API_PROXY_TARGET; // ex.: http://localhost:7522
 const finBase = process.env.NEXT_PUBLIC_FINANCEIRO_API_URL ?? "/condominio/gateway/financeiro";
@@ -37,8 +38,8 @@ const nextConfig: NextConfig = {
     return {
       beforeFiles: devolvePrefixo,
       afterFiles: [
-        ...(apiProxy ? [{ source: `${apiBase}/:path*`, destination: `${apiProxy}/condominio/morador/:path*`, basePath: false as const }] : []),
-        ...(finProxy ? [{ source: `${finBase}/:path*`, destination: `${finProxy}/condominio/financeiro/:path*`, basePath: false as const }] : []),
+        ...(apiProxy ? [{ source: `${apiBase}/:path*`, destination: `${apiProxy}/:path*`, basePath: false as const }] : []),
+        ...(finProxy ? [{ source: `${finBase}/:path*`, destination: `${finProxy}/:path*`, basePath: false as const }] : []),
       ],
       fallback: [],
     };
